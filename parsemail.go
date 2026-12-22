@@ -240,7 +240,7 @@ func parseMultipartMixed(msg io.Reader, boundary string) (textBody, htmlBody str
 			return textBody, htmlBody, attachments, embeddedFiles, err
 		}
 
-		textAttachment, err := isTextAttachment(contentType, part)
+		attachment, err := isAttachment(part)
 		if err != nil {
 			return textBody, htmlBody, attachments, embeddedFiles, err
 		}
@@ -255,14 +255,14 @@ func parseMultipartMixed(msg io.Reader, boundary string) (textBody, htmlBody str
 			if err != nil {
 				return textBody, htmlBody, attachments, embeddedFiles, err
 			}
-		} else if contentType == contentTypeTextPlain && !textAttachment {
+		} else if contentType == contentTypeTextPlain && !attachment {
 			ppContent, err := readTextPart(part)
 			if err != nil {
 				return textBody, htmlBody, attachments, embeddedFiles, err
 			}
 
 			textBody += trimTrailingNewline(ppContent)
-		} else if contentType == contentTypeTextHtml && !textAttachment {
+		} else if contentType == contentTypeTextHtml && !attachment {
 			ppContent, err := readTextPart(part)
 			if err != nil {
 				return textBody, htmlBody, attachments, embeddedFiles, err
@@ -270,13 +270,7 @@ func parseMultipartMixed(msg io.Reader, boundary string) (textBody, htmlBody str
 
 			htmlBody += trimTrailingNewline(ppContent)
 		} else {
-			ok, err := isAttachment(part)
-
-			if err != nil {
-				return textBody, htmlBody, attachments, embeddedFiles, err
-			}
-
-			if ok {
+			if attachment {
 				at, err := decodeAttachment(part)
 				if err != nil {
 					return textBody, htmlBody, attachments, embeddedFiles, err
@@ -382,16 +376,6 @@ func isAttachment(part *multipart.Part) (bool, error) {
 	}
 
 	return isAttachedEmail(part) || isDispositionAttachment(part), nil
-}
-
-// isTextAttachment reports whether a text part in multipart/mixed is a file,
-// such as an attached .txt, rather than part of the body.
-func isTextAttachment(contentType string, part *multipart.Part) (bool, error) {
-	if contentType != contentTypeTextPlain && contentType != contentTypeTextHtml {
-		return false, nil
-	}
-
-	return isAttachment(part)
 }
 
 func isAttachedEmail(part *multipart.Part) bool {
