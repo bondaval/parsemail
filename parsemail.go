@@ -240,6 +240,11 @@ func parseMultipartMixed(msg io.Reader, boundary string) (textBody, htmlBody str
 			return textBody, htmlBody, attachments, embeddedFiles, err
 		}
 
+		textAttachment, err := isTextAttachment(contentType, part)
+		if err != nil {
+			return textBody, htmlBody, attachments, embeddedFiles, err
+		}
+
 		if contentType == contentTypeMultipartAlternative {
 			textBody, htmlBody, embeddedFiles, err = parseMultipartAlternative(part, params["boundary"])
 			if err != nil {
@@ -250,14 +255,14 @@ func parseMultipartMixed(msg io.Reader, boundary string) (textBody, htmlBody str
 			if err != nil {
 				return textBody, htmlBody, attachments, embeddedFiles, err
 			}
-		} else if contentType == contentTypeTextPlain {
+		} else if contentType == contentTypeTextPlain && !textAttachment {
 			ppContent, err := readTextPart(part)
 			if err != nil {
 				return textBody, htmlBody, attachments, embeddedFiles, err
 			}
 
 			textBody += trimTrailingNewline(ppContent)
-		} else if contentType == contentTypeTextHtml {
+		} else if contentType == contentTypeTextHtml && !textAttachment {
 			ppContent, err := readTextPart(part)
 			if err != nil {
 				return textBody, htmlBody, attachments, embeddedFiles, err
@@ -377,6 +382,16 @@ func isAttachment(part *multipart.Part) (bool, error) {
 	}
 
 	return isAttachedEmail(part) || isDispositionAttachment(part), nil
+}
+
+// isTextAttachment reports whether a text part in multipart/mixed is a file,
+// such as an attached .txt, rather than part of the body.
+func isTextAttachment(contentType string, part *multipart.Part) (bool, error) {
+	if contentType != contentTypeTextPlain && contentType != contentTypeTextHtml {
+		return false, nil
+	}
+
+	return isAttachment(part)
 }
 
 func isAttachedEmail(part *multipart.Part) bool {
